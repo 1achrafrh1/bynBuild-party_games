@@ -1,0 +1,29 @@
+name: mafia_party
+description: Local Wi-Fi Mafia party game
+publish_to: "none"
+version: 1.0.0+1
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^6.0.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/mafia_banner.jpg
+    - assets/images/mafia_icon.png
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/mafia_icon.png"
+  adaptive_icon_background: "#090D18"
+  adaptive_icon_foreground: "assets/images/mafia_icon.png"

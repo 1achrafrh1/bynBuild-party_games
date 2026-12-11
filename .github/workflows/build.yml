@@ -1,0 +1,77 @@
+name: Build Mafia Party APK
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Generate Android platform
+        run: flutter create --platforms=android .
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+      - name: Remove tests and configure Android permissions
+        shell: bash
+        run: |
+          rm -rf test
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('android/app/src/main/AndroidManifest.xml')
+          s=p.read_text()
+          s=s.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android">', '<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.CAMERA"/>')
+          s=s.replace('<application', '<application android:usesCleartextTraffic="true"')
+          p.write_text(s)
+          PY
+      - name: Build APK (retry temporary Maven rate limits)
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Maven Central can temporarily return HTTP 429. Retry dependency
+          # resolution with increasing delays instead of failing immediately.
+          for attempt in 1 2 3 4; do
+            if flutter pub get; then
+              break
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "flutter pub get failed after 4 attempts"
+              exit 1
+            fi
+            delay=$((30 * attempt))
+            echo "Dependency download failed; retrying in ${delay}s (attempt $((attempt + 1))/4)..."
+            sleep "$delay"
+          done
+
+          dart run flutter_launcher_icons
+
+          for attempt in 1 2 3 4; do
+            if flutter build apk --release; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 4 ]; then
+              echo "APK build failed after 4 attempts"
+              exit 1
+            fi
+            delay=$((30 * attempt))
+            echo "Gradle build failed; retrying in ${delay}s (attempt $((attempt + 1))/4)..."
+            sleep "$delay"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mafia-party-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
